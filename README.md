@@ -1,8 +1,8 @@
-# KISMEC Staff Movement System
+# Staff Movement System
 
 ## Introduction & Purpose
 
-The **KISMEC Staff Movement System** is a lightweight web and mobile-friendly (PWA) application designed to track staff movement when leaving and returning to the office during working hours.
+The **Staff Movement System** is a lightweight web and mobile-friendly (PWA) application designed to track staff movement when leaving and returning to the office during working hours.
 
 Its main purpose is to:
 - **Replace manual logbooks** with quick QR-code or mobile check-ins (`Clock Out` and `Clock In`).
