@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>KISMEC Staff In/Out & Exit Pass</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --in: #16a34a;
+      --out: #dc2626;
+      --warn: #d97706;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 520px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .header h1 {
+      font-size: 1.3rem;
+      font-weight: 800;
+    }
+
+    .live-clock {
+      font-size: 0.92rem;
+      color: var(--primary);
+      font-weight: 700;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 10px 6px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .hidden { display: none !important; }
+
+    .form-group { margin-bottom: 12px; }
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 5px;
+      color: #334155;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      outline: none;
+      background: #fff;
+    }
+
+    input:focus, select:focus { border-color: var(--primary); }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .btn-action {
+      border: none;
+      border-radius: 12px;
+      padding: 15px 10px;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .btn-action:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-in { background: var(--in); }
+    .btn-out { background: var(--out); }
+
+    .btn-subtext { font-size: 0.72rem; font-weight: 400; opacity: 0.92; }
+
+    .banner {
+      margin-top: 12px;
+      padding: 11px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      text-align: center;
+      font-weight: 600;
+    }
+    .banner-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .banner-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .banner-warn { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .banner-info { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; margin-top: 0; margin-bottom: 12px; }
+
+    .gate-pass-card {
+      border: 2px solid #16a34a;
+      background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+      border-radius: 16px;
+      padding: 16px;
+      text-align: center;
+      margin-top: 14px;
+    }
+
+    .gate-pass-pending {
+      border: 2px dashed #d97706;
+      background: #fffbeb;
+      border-radius: 16px;
+      padding: 16px;
+      text-align: center;
+      margin-top: 14px;
+    }
+
+    .pass-code-display {
+      font-size: 2.2rem;
+      font-weight: 900;
+      letter-spacing: 5px;
+      color: #0f172a;
+      background: #fff;
+      padding: 8px 18px;
+      border-radius: 12px;
+      display: inline-block;
+      margin: 10px 0;
+      border: 2px solid #16a34a;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .live-ticker {
+      display: inline-block;
+      background: #16a34a;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+
+    .btn-whatsapp {
+      display: inline-block;
+      margin-top: 10px;
+      background: #25D366;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.88rem;
+      padding: 10px 16px;
+      border-radius: 10px;
+    }
+
+    .req-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px;
+      margin-bottom: 10px;
+      background: #f8fafc;
+    }
+
+    .req-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+    .badge-pending { background: #fef3c7; color: #92400e; }
+    .badge-approved { background: #dcfce7; color: #166534; }
+    .badge-rejected { background: #fee2e2; color: #991b1b; }
+    .badge-in { background: #dbeafe; color: #1e40af; }
+
+    .hod-btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn-approve {
+      background: var(--in);
+      color: #fff;
+      border: none;
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-reject {
+      background: var(--out);
+      color: #fff;
+      border: none;
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .btn-small {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .link-btn {
+      display: inline-block;
+      margin-top: 7px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--primary);
+      text-decoration: none;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 5px 10px;
+      border-radius: 7px;
+    }
+
+    .qr-box {
+      text-align: center;
+      padding: 16px;
+      border: 2px dashed var(--primary);
+      border-radius: 14px;
+      background: #f8fafc;
+      margin-bottom: 14px;
+    }
+
+    .qr-box img {
+      width: 200px;
+      height: 200px;
+      margin: 10px auto;
+      display: block;
+      border-radius: 8px;
+      background: #fff;
+      padding: 6px;
+      border: 1px solid var(--border);
+    }
+
+    @media print {
+      body * { visibility: hidden; }
+      #printableQrArea, #printableQrArea * { visibility: visible; }
+      #printableQrArea {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        background: #fff;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <div class="header">
+      <h1>KISMEC Office In / Out System</h1>
+      <div class="live-clock" id="globalClock">Loading clock...</div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabStaff" onclick="switchTab('staff')">Staff</button>
+      <button class="tab-btn" id="tabHod" onclick="switchTab('hod')">HOD Approval</button>
+      <button class="tab-btn" id="tabAdmin" onclick="switchTab('admin')">Admin</button>
+    </div>
+
+    <!-- ==================== 1. STAFF TAB ==================== -->
+    <div id="viewStaff">
+      <div id="qrScanAlert" class="banner banner-info hidden"></div>
+
+      <div class="card">
+        <div class="row-2">
+          <div class="form-group">
+            <label>Staff Name *</label>
+            <input type="text" id="staffName" placeholder="e.g. Ahmad Faizal" />
+          </div>
+          <div class="form-group">
+            <label>Staff ID *</label>
+            <input type="text" id="staffId" placeholder="e.g. KIS-104" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Technical Division (TD) *</label>
+          <select id="staffDivision">
+            <option value="TD1">TD1</option>
+            <option value="TD2">TD2</option>
+            <option value="TD3">TD3</option>
+            <option value="TD4">TD4</option>
+            <option value="TD5">TD5</option>
+            <option value="TD6">TD6</option>
+            <option value="TD7">TD7</option>
+            <option value="TD8">TD8</option>
+            <option value="TD9">TD9</option>
+            <option value="TD10">TD10</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Reason / Purpose (Required for Going Out)</label>
+          <input type="text" id="reason" placeholder="e.g. Official meeting at JPK / Bank / Lunch" />
+        </div>
+
+        <div class="form-group">
+          <label>Destination Name or Maps Link (Required for Going Out)</label>
+          <input
+            type="text"
+            id="destInput"
+            placeholder="e.g. Pejabat JPK Sungai Petani or paste Google Maps link"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="action-grid">
+          <button class="btn-action btn-out" id="btnRequestOut" onclick="handleRequestOut()">
+            <span>REQUEST OUT</span>
+            <span class="btn-subtext">Notifies Department HOD</span>
+          </button>
+          <button class="btn-action btn-in" id="btnClockIn" onclick="handleClockIn()">
+            <span>CLOCK IN</span>
+            <span class="btn-subtext">Arriving / Returned</span>
+          </button>
+        </div>
+
+        <div id="staffBanner" class="banner hidden"></div>
+      </div>
+
+      <div id="activePassContainer" class="hidden"></div>
+    </div>
+
+    <!-- ==================== 2. HOD APPROVAL TAB ==================== -->
+    <div id="viewHod" class="hidden">
+      <div class="card" id="hodLoginBox">
+        <h3 style="margin-bottom: 6px;">HOD Division Login</h3>
+        <p style="font-size: 0.83rem; color: var(--muted); margin-bottom: 12px;">
+          Select your Technical Division and enter your personal HOD PIN.
+        </p>
+        <div class="form-group">
+          <label>Select Division</label>
+          <select id="hodSelectDivision">
+            <option value="TD1">TD1</option>
+            <option value="TD2">TD2</option>
+            <option value="TD3">TD3</option>
+            <option value="TD4">TD4</option>
+            <option value="TD5">TD5</option>
+            <option value="TD6">TD6</option>
+            <option value="TD7">TD7</option>
+            <option value="TD8">TD8</option>
+            <option value="TD9">TD9</option>
+            <option value="TD10">TD10</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Personal HOD PIN</label>
+          <input type="password" id="hodPinInput" placeholder="Enter your PIN" inputmode="numeric" />
+        </div>
+        <button class="btn-small" style="width: 100%; padding: 12px;" onclick="loginHOD()">Unlock Division Queue</button>
+        <div id="hodLoginError" class="banner banner-error hidden">Invalid PIN for selected division.</div>
+      </div>
+
+      <div class="card hidden" id="hodDashboardBox">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <div>
+            <strong id="hodWelcomeTitle">HOD Panel</strong>
+            <div style="font-size: 0.78rem; color: var(--muted);" id="hodDivisionSubtitle">Division: -</div>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn-secondary" onclick="loadHodRequests()">Refresh</button>
+            <button class="btn-secondary" onclick="logoutHOD()">Lock</button>
+          </div>
+        </div>
+
+        <h4 style="font-size: 0.88rem; margin-bottom: 8px;">Out-of-Office Requests</h4>
+        <div id="hodPendingList">Loading...</div>
+      </div>
+    </div>
+
+    <!-- ==================== 3. ADMIN & UNIVERSAL QR TAB ==================== -->
+    <div id="viewAdmin" class="hidden">
+      <div class="card" id="adminLoginBox">
+        <h3>HR / Admin & Universal Gate QR</h3>
+        <div style="display: flex; gap: 8px; margin-top: 10px;">
+          <input type="password" id="adminPinInput" placeholder="Admin PIN (Default: 1234)" inputmode="numeric" />
+          <button class="btn-small" onclick="loginAdmin()">Unlock</button>
+        </div>
+        <div id="adminPinError" class="banner banner-error hidden">Incorrect Admin PIN.</div>
+      </div>
+
+      <div class="card hidden" id="adminDashboardBox">
+        <div class="qr-box" id="printableQrArea">
+          <h3 style="font-size: 1.05rem; color: #0f172a;">KISMEC Universal Exit / Gate QR</h3>
+          <p style="font-size: 0.8rem; color: var(--muted); margin-top: 4px;">
+            Same QR for all departments (TD1–TD10). Automatically routes to each staff member's HOD.
+          </p>
+          <img id="universalQrImg" alt="KISMEC Universal Gate QR Code" />
+          <div id="universalQrUrlText" style="font-size: 0.75rem; color: var(--primary); font-weight: 700; word-break: break-all;"></div>
+          <button class="btn-small no-print" style="margin-top: 10px;" onclick="window.print()">Print QR Poster</button>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
+          <button class="btn-secondary" onclick="loadAdminLogs()">Refresh Logs</button>
+          <button class="btn-small" onclick="exportCSV()">Export Full CSV</button>
+        </div>
+        <div id="adminLogsList">Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // PASTE YOUR SUPABASE CREDENTIALS BELOW
+    // =========================================================
+    const SUPABASE_URL = "https://ldidmyqskauzuhxplopr.supabase.co/";
+    const SUPABASE_KEY = "sb_publishable_Z47tKkAevPox3W2nrZ4lew_tI30oMVF";
+    const ADMIN_PIN = "1234";
+    // =========================================================
+
+    let db = null;
+    try {
+      if (window.supabase && !SUPABASE_URL.includes("PASTE_YOUR")) {
+        db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      }
+    } catch (e) {
+      console.error("Supabase init error:", e);
+    }
+
+    let currentHOD = null;
+    let cachedAdminLogs = [];
+    let passPollInterval = null;
+    let isQrScanMode = false;
+
+    function getBaseAppUrl() {
+      return `${window.location.origin}${window.location.pathname}`;
+    }
+
+    function tickClock() {
+      const el = document.getElementById("globalClock");
+      if (!el) return;
+      el.textContent = new Date().toLocaleString("en-MY", {
+        weekday: "short",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+    }
+    tickClock();
+    setInterval(tickClock, 1000);
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      // Restore saved staff profile
+      const savedName = localStorage.getItem("kismec_name") || "";
+      const savedId = localStorage.getItem("kismec_id") || "";
+      const savedDiv = localStorage.getItem("kismec_div") || "TD1";
+
+      if (savedName) document.getElementById("staffName").value = savedName;
+      if (savedId) document.getElementById("staffId").value = savedId;
+      if (savedDiv) document.getElementById("staffDivision").value = savedDiv;
+
+      // Setup Universal QR preview in Admin tab
+      const universalScanUrl = `${getBaseAppUrl()}?scan=1`;
+      document.getElementById("universalQrImg").src =
+        `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(universalScanUrl)}`;
+      document.getElementById("universalQrUrlText").textContent = universalScanUrl;
+
+      // Handle URL Parameters (?tab=hod&div=TD2 or ?scan=1)
+      const params = new URLSearchParams(window.location.search);
+      const targetTab = params.get("tab");
+      const targetDiv = params.get("div");
+      const scanParam = params.get("scan");
+
+      if (targetDiv && /^TD([1-9]|10)$/i.test(targetDiv)) {
+        const upperDiv = targetDiv.toUpperCase();
+        document.getElementById("hodSelectDivision").value = upperDiv;
+        document.getElementById("staffDivision").value = upperDiv;
+      }
+
+      if (targetTab === "hod") {
+        switchTab("hod");
+        setTimeout(() => document.getElementById("hodPinInput").focus(), 200);
+        return;
+      }
+
+      if (targetTab === "admin") {
+        switchTab("admin");
+        return;
+      }
+
+      const activeLogId = localStorage.getItem("kismec_active_out_id");
+
+      if (scanParam === "1") {
+        isQrScanMode = true;
+        const alertEl = document.getElementById("qrScanAlert");
+        alertEl.classList.remove("hidden");
+        const detectedDiv = document.getElementById("staffDivision").value;
+        alertEl.textContent = `Universal Gate QR Scanned • Active Department: ${detectedDiv} (HOD ${detectedDiv} will be notified)`;
+
+        if (activeLogId && db) {
+          await autoRecordQrGateExit(activeLogId);
+        }
+      }
+
+      if (activeLogId && db) {
+        startPassStatusWatcher(activeLogId);
+      }
+    });
+
+    async function autoRecordQrGateExit(logId) {
+      const { data } = await db.from("attendance_logs").select("*").eq("id", logId).single();
+      if (data && data.approval_status === "APPROVED" && !data.guard_verified_at) {
+        await db
+          .from("attendance_logs")
+          .update({ guard_verified_at: new Date().toISOString() })
+          .eq("id", logId);
+      }
+    }
+
+    function switchTab(tab) {
+      ["Staff", "Hod", "Admin"].forEach((t) => {
+        document.getElementById("view" + t).classList.add("hidden");
+        document.getElementById("tab" + t).classList.remove("active");
+      });
+      const cap = tab.charAt(0).toUpperCase() + tab.slice(1);
+      document.getElementById("view" + cap).classList.remove("hidden");
+      document.getElementById("tab" + cap).classList.add("active");
+    }
+
+    function getPhoneGPS() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) return resolve("No GPS");
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve(`${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`),
+          () => resolve("GPS Denied"),
+          { enableHighAccuracy: true, timeout: 5000 }
+        );
+      });
+    }
+
+    function ensureDb(banner) {
+      if (!db) {
+        showBanner(banner, "banner-error", "Please paste your Supabase URL and Publishable Key in index.html first.");
+        return false;
+      }
+      return true;
+    }
+
+    function buildMapSearchUrl(destText) {
+      const cleaned = String(destText || "").trim();
+      if (!cleaned) return "";
+      if (/^https?:\/\//i.test(cleaned)) return cleaned;
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleaned + ", Malaysia")}`;
+    }
+
+    function renderDestinationDisplay(destText) {
+      const cleaned = String(destText || "").trim();
+      if (!cleaned) return "-";
+      const url = buildMapSearchUrl(cleaned);
+      const safeLabel = escapeHtml(cleaned);
+      const safeHref = escapeAttr(url);
+      if (/^https?:\/\//i.test(cleaned)) {
+        return `<a class="link-btn" href="${safeHref}" target="_blank" rel="noopener noreferrer">Open Shared Location Link</a>`;
+      }
+      return `${safeLabel} <a class="link-btn" href="${safeHref}" target="_blank" rel="noopener noreferrer">Search on Google Maps</a>`;
+    }
+
+    function buildHodWhatsAppUrl(hodInfo, logRow) {
+      const waPhone = hodInfo && hodInfo.phone ? hodInfo.phone.replace(/\D/g, "") : "";
+      if (!waPhone) return "";
+
+      const hodApprovalLink = `${getBaseAppUrl()}?tab=hod&div=${encodeURIComponent(logRow.division)}`;
+      const scanTag = isQrScanMode ? " [Scanned Gate QR]" : "";
+      const waMsg = encodeURIComponent(
+        `Salam ${hodInfo.hod_name || logRow.division + " HOD"},\n` +
+        `Staff: ${logRow.staff_name} (${logRow.staff_id}) - ${logRow.division}${scanTag}\n` +
+        `Reason: ${logRow.reason}\n` +
+        `Destination: ${logRow.destination_name}\n\n` +
+        `Tap here to Approve / Reject:\n${hodApprovalLink}`
+      );
+      return `https://wa.me/${waPhone}?text=${waMsg}`;
+    }
+
+    async function handleClockIn() {
+      const name = document.getElementById("staffName").value.trim();
+      const staffId = document.getElementById("staffId").value.trim().toUpperCase();
+      const division = document.getElementById("staffDivision").value;
+      const reason = document.getElementById("reason").value.trim();
+      const banner = document.getElementById("staffBanner");
+
+      if (!ensureDb(banner)) return;
+      if (!name || !staffId) {
+        showBanner(banner, "banner-error", "Please enter Staff Name and Staff ID.");
+        return;
+      }
+
+      saveLocalProfile(name, staffId, division);
+      showBanner(banner, "banner-warn", "Recording Clock In...");
+      const gps = await getPhoneGPS();
+
+      const { error } = await db.from("attendance_logs").insert([{
+        staff_name: name,
+        staff_id: staffId,
+        division: division,
+        status: "IN",
+        reason: reason || (isQrScanMode ? "Returned via Gate QR" : "In Office / Returned"),
+        location: gps,
+        approval_status: "APPROVED"
+      }]);
+
+      if (error) {
+        showBanner(banner, "banner-error", "Error: " + error.message);
+      } else {
+        localStorage.removeItem("kismec_active_out_id");
+        document.getElementById("activePassContainer").classList.add("hidden");
+        showBanner(banner, "banner-success", `Clocked IN (${division}) at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`);
+      }
+    }
+
+    async function handleRequestOut() {
+      const name = document.getElementById("staffName").value.trim();
+      const staffId = document.getElementById("staffId").value.trim().toUpperCase();
+      const division = document.getElementById("staffDivision").value;
+      const reason = document.getElementById("reason").value.trim();
+      const destText = document.getElementById("destInput").value.trim();
+      const banner = document.getElementById("staffBanner");
+
+      if (!ensureDb(banner)) return;
+      if (!name || !staffId) {
+        showBanner(banner, "banner-error", "Please enter Staff Name and Staff ID.");
+        return;
+      }
+      if (!reason) {
+        showBanner(banner, "banner-error", "Please enter a Reason before requesting to go out.");
+        return;
+      }
+      if (!destText) {
+        showBanner(banner, "banner-error", "Please enter a Destination before requesting to go out.");
+        return;
+      }
+
+      saveLocalProfile(name, staffId, division);
+      showBanner(banner, "banner-warn", "Sending Out-of-Office request to " + division + " HOD...");
+
+      const gps = await getPhoneGPS();
+
+      const { data, error } = await db.from("attendance_logs").insert([{
+        staff_name: name,
+        staff_id: staffId,
+        division: division,
+        status: "OUT",
+        reason: isQrScanMode ? `${reason} (QR Scan)` : reason,
+        location: gps,
+        destination_name: destText,
+        destination_coords: "",
+        approval_status: "PENDING"
+      }]).select().single();
+
+      if (error) {
+        showBanner(banner, "banner-error", "Error: " + error.message);
+        return;
+      }
+
+      banner.classList.add("hidden");
+      localStorage.setItem("kismec_active_out_id", data.id);
+      startPassStatusWatcher(data.id);
+    }
+
+    function startPassStatusWatcher(logId) {
+      if (passPollInterval) clearInterval(passPollInterval);
+
+      const checkStatus = async () => {
+        if (!db) return;
+        const { data, error } = await db.from("attendance_logs").select("*").eq("id", logId).single();
+        if (error || !data) return;
+
+        const { data: hodInfo } = await db.from("hod_accounts").select("*").eq("division", data.division).single();
+        const container = document.getElementById("activePassContainer");
+        container.classList.remove("hidden");
+
+        const waUrl = buildHodWhatsAppUrl(hodInfo, data);
+
+        if (data.approval_status === "PENDING") {
+          const waBtn = waUrl
+            ? `<a class="btn-whatsapp" href="${waUrl}" target="_blank" rel="noopener noreferrer">Notify ${escapeHtml(data.division)} HOD via WhatsApp</a>`
+            : `<div style="font-size:0.78rem; color:#92400e; margin-top:8px;">(Add ${escapeHtml(data.division)} HOD phone number in Supabase to enable 1-tap WhatsApp)</div>`;
+
+          container.innerHTML = `
+            <div class="gate-pass-pending">
+              <div style="font-weight: 800; color: #92400e; font-size: 1rem;">Waiting for ${escapeHtml(data.division)} HOD Approval</div>
+              <p style="font-size: 0.83rem; color: #78350f; margin-top: 4px;">
+                Destination: <strong>${escapeHtml(data.destination_name)}</strong><br/>
+                Tap below to send the direct approval link to <strong>${escapeHtml(hodInfo ? hodInfo.hod_name : data.division + " HOD")}</strong>.
+              </p>
+              ${waBtn}
+            </div>
+          `;
+        } else if (data.approval_status === "APPROVED") {
+          const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+          const scanStatus = data.guard_verified_at
+            ? `<div style="color:#15803d; font-weight:800; margin-top:6px;">QR EXIT RECORDED AT ${new Date(data.guard_verified_at).toLocaleTimeString()}</div>`
+            : `<div style="color:#166534; font-size:0.8rem; margin-top:6px;">Approved! Scan the Universal Gate QR when exiting to timestamp departure.</div>`;
+
+          container.innerHTML = `
+            <div class="gate-pass-card">
+              <span class="live-ticker">LIVE EXIT PASS • ${nowStr}</span>
+              <h3 style="margin-top: 8px; color: #14532d;">APPROVED (${escapeHtml(data.division)})</h3>
+              <div class="pass-code-display">${escapeHtml(data.pass_code || "OK")}</div>
+              <div style="font-size: 0.85rem; color: #166534;">
+                <strong>${escapeHtml(data.staff_name)}</strong> (${escapeHtml(data.staff_id)})<br/>
+                Approved by: <strong>${escapeHtml(data.approved_by)}</strong><br/>
+                Destination: ${escapeHtml(data.destination_name)}
+              </div>
+              ${scanStatus}
+            </div>
+          `;
+        } else if (data.approval_status === "REJECTED") {
+          container.innerHTML = `
+            <div class="banner banner-error">
+              Your Out-of-Office request was REJECTED by ${escapeHtml(data.approved_by || data.division + " HOD")}.
+            </div>
+          `;
+          clearInterval(passPollInterval);
+        }
+      };
+
+      checkStatus();
+      passPollInterval = setInterval(checkStatus, 4000);
+    }
+
+    // ==================== HOD FUNCTIONS ====================
+    async function loginHOD() {
+      const div = document.getElementById("hodSelectDivision").value;
+      const pin = document.getElementById("hodPinInput").value.trim();
+      const errBox = document.getElementById("hodLoginError");
+      if (!db) return alert("Connect Supabase credentials first.");
+
+      const { data, error } = await db
+        .from("hod_accounts")
+        .select("*")
+        .eq("division", div)
+        .eq("pin", pin)
+        .single();
+
+      if (error || !data) {
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      errBox.classList.add("hidden");
+      currentHOD = data;
+      document.getElementById("hodLoginBox").classList.add("hidden");
+      document.getElementById("hodDashboardBox").classList.remove("hidden");
+      document.getElementById("hodWelcomeTitle").textContent = data.hod_name;
+      document.getElementById("hodDivisionSubtitle").textContent = `Approving Division: ${data.division}`;
+      loadHodRequests();
+    }
+
+    function logoutHOD() {
+      currentHOD = null;
+      document.getElementById("hodPinInput").value = "";
+      document.getElementById("hodLoginBox").classList.remove("hidden");
+      document.getElementById("hodDashboardBox").classList.add("hidden");
+    }
+
+    async function loadHodRequests() {
+      if (!currentHOD || !db) return;
+      const listEl = document.getElementById("hodPendingList");
+      listEl.innerHTML = "Loading requests...";
+
+      const { data, error } = await db
+        .from("attendance_logs")
+        .select("*")
+        .eq("division", currentHOD.division)
+        .eq("status", "OUT")
+        .order("created_at", { ascending: false })
+        .limit(30);
+
+      if (error) {
+        listEl.innerHTML = "Error loading: " + error.message;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        listEl.innerHTML = `<p style="color:var(--muted); font-size:0.88rem;">No out-of-office requests for ${escapeHtml(currentHOD.division)}.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = "";
+      data.forEach((row) => {
+        const isPending = row.approval_status === "PENDING";
+        const badgeClass = isPending ? "badge-pending" : row.approval_status === "APPROVED" ? "badge-approved" : "badge-rejected";
+
+        const actionBtns = isPending
+          ? `<div class="hod-btn-row">
+              <button class="btn-approve" onclick="decideRequest(${row.id}, 'APPROVED')">Approve</button>
+              <button class="btn-reject" onclick="decideRequest(${row.id}, 'REJECTED')">Reject</button>
+            </div>`
+          : `<div style="font-size:0.78rem; color:var(--muted); margin-top:6px;">
+              Decision: <strong>${escapeHtml(row.approval_status)}</strong>
+              ${row.guard_verified_at ? ` • QR Exit Scanned: ${new Date(row.guard_verified_at).toLocaleTimeString()}` : ""}
+            </div>`;
+
+        const divEl = document.createElement("div");
+        divEl.className = "req-item";
+        divEl.innerHTML = `
+          <div class="req-header">
+            <strong>${escapeHtml(row.staff_name)} (${escapeHtml(row.staff_id)})</strong>
+            <span class="badge ${badgeClass}">${escapeHtml(row.approval_status)}</span>
+          </div>
+          <div style="font-size:0.83rem; color:#334155;">
+            <div><strong>Reason:</strong> ${escapeHtml(row.reason)}</div>
+            <div><strong>Destination:</strong> ${renderDestinationDisplay(row.destination_name)}</div>
+            <div style="font-size:0.76rem; color:var(--muted);">Requested: ${new Date(row.created_at).toLocaleString()}</div>
+          </div>
+          ${actionBtns}
+        `;
+        listEl.appendChild(divEl);
+      });
+    }
+
+    async function decideRequest(logId, decision) {
+      const passRef = decision === "APPROVED" ? String(Math.floor(1000 + Math.random() * 9000)) : null;
+
+      const { error } = await db
+        .from("attendance_logs")
+        .update({
+          approval_status: decision,
+          approved_by: `${currentHOD.hod_name} (${currentHOD.division})`,
+          approved_at: new Date().toISOString(),
+          pass_code: passRef
+        })
+        .eq("id", logId);
+
+      if (error) {
+        alert("Update failed: " + error.message);
+      } else {
+        loadHodRequests();
+      }
+    }
+
+    // ==================== ADMIN FUNCTIONS ====================
+    function loginAdmin() {
+      if (document.getElementById("adminPinInput").value === ADMIN_PIN) {
+        document.getElementById("adminPinError").classList.add("hidden");
+        document.getElementById("adminLoginBox").classList.add("hidden");
+        document.getElementById("adminDashboardBox").classList.remove("hidden");
+        loadAdminLogs();
+      } else {
+        document.getElementById("adminPinError").classList.remove("hidden");
+      }
+    }
+
+    async function loadAdminLogs() {
+      if (!db) return;
+      const listEl = document.getElementById("adminLogsList");
+      const { data, error } = await db
+        .from("attendance_logs")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(500);
+
+      if (error) {
+        listEl.innerHTML = "Error: " + error.message;
+        return;
+      }
+
+      cachedAdminLogs = data || [];
+      listEl.innerHTML = cachedAdminLogs.slice(0, 40).map((r) => `
+        <div class="req-item">
+          <div class="req-header">
+            <strong>${escapeHtml(r.staff_name)} (${escapeHtml(r.division)})</strong>
+            <span class="badge ${r.status === "IN" ? "badge-in" : "badge-pending"}">${escapeHtml(r.status)} • ${escapeHtml(r.approval_status)}</span>
+          </div>
+          <div style="font-size:0.8rem; color:var(--muted);">
+            ${new Date(r.created_at).toLocaleString()} | ${escapeHtml(r.reason || "-")}
+            ${r.destination_name ? `<br/>Destination: ${escapeHtml(r.destination_name)}` : ""}
+            ${r.approved_by ? `<br/>Approved by: ${escapeHtml(r.approved_by)}` : ""}
+            ${r.guard_verified_at ? `<br/>QR Exit Time: ${new Date(r.guard_verified_at).toLocaleTimeString()}` : ""}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function exportCSV() {
+      if (!cachedAdminLogs.length) return alert("No records to export.");
+      const headers = ["Timestamp", "Division", "Staff ID", "Staff Name", "Direction", "Approval Status", "Approved By", "Destination", "Reason", "QR Exit Time"];
+      const rows = cachedAdminLogs.map((r) => [
+        `"${new Date(r.created_at).toLocaleString()}"`,
+        `"${r.division || ""}"`,
+        `"${r.staff_id || ""}"`,
+        `"${r.staff_name || ""}"`,
+        `"${r.status || ""}"`,
+        `"${r.approval_status || ""}"`,
+        `"${r.approved_by || ""}"`,
+        `"${(r.destination_name || "").replace(/"/g, '""')}"`,
+        `"${(r.reason || "").replace(/"/g, '""')}"`,
+        `"${r.guard_verified_at ? new Date(r.guard_verified_at).toLocaleString() : ""}"`
+      ]);
+      const csv = [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `KISMEC_InOut_Report_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+    }
+
+    function saveLocalProfile(name, id, div) {
+      localStorage.setItem("kismec_name", name);
+      localStorage.setItem("kismec_id", id);
+      localStorage.setItem("kismec_div", div);
+    }
+
+    function showBanner(el, cls, msg) {
+      el.className = "banner " + cls;
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      const s = String(str || "").trim();
+      if (!/^https?:\/\//i.test(s)) return "#";
+      return escapeHtml(s);
+    }
+  </script>
+</body>
+</html>
