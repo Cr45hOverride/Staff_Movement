@@ -9,9 +9,9 @@ declare(strict_types=1);
 date_default_timezone_set('Asia/Kuala_Lumpur');
 
 define('DB_HOST', 'localhost');
-define('DB_NAME', 'kismec_staff_movement');
-define('DB_USER', 'kismec_staff_movement');
-define('DB_PASS', 'kismec_staff_movement');
+define('DB_NAME', 'YOUR-DATABASE-NAME');
+define('DB_USER', 'YOUR-USERNAME');
+define('DB_PASS', 'YOUR-PASSWORD');
 define('DB_CHARSET', 'utf8mb4');
 
 // Simple Admin PIN for managing staff, supervisors, and printing QR codes
