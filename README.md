@@ -51,7 +51,6 @@ staff_movement/
 ├── admin.php                  # PIN-protected Admin & QR management page
 ├── manifest.json              # PWA manifest
 ├── schema.sql                 # Full MySQL schema and initial seed data
-├── upgrade.sql                # Upgrade script for existing databases
 ├── config/
 │   └── db.php                 # DB credentials, Admin PIN, PDO & schema helpers
 ├── api/
