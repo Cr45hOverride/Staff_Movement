@@ -75,7 +75,6 @@ staff_movement/
 
 1. **Database Setup:**
    - Fresh install: Import [schema.sql](schema.sql) into MySQL / phpMyAdmin (creates database `kismec_staff_movement` with tables `departments`, `staff`, and `movements`).
-   - Existing database: Run [upgrade.sql](upgrade.sql) once to add `staff.is_active` and `movements.will_return` (the PHP APIs also attempt an automatic schema upgrade if needed).
 2. **Configuration ([config/db.php](config/db.php)):**
    - Update `DB_HOST`, `DB_NAME`, `DB_USER`, and `DB_PASS` to match your environment.
    - Change `ADMIN_PIN` from the default `'1234'` before deploying to production.
