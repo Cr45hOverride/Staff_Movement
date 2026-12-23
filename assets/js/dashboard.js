@@ -44,26 +44,35 @@
     if (Number(row.will_return) === 0) {
       return `<span class="badge badge-warn">OUT (Not Returning)</span>`;
     }
+    if (Number(row.did_not_return) === 1) {
+      return `<span class="badge badge-overdue">OUT (Did Not Return)</span>`;
+    }
     return `<span class="badge badge-out">OUT (Will Return)</span>`;
   }
 
   async function loadDepartments() {
-    const res = await fetch("api/get_options.php");
-    const data = await res.json();
-    if (!data.ok) return;
-    const sel = document.getElementById("filterDepartment");
-    sel.innerHTML = `<option value="">All Departments</option>` +
-      data.departments.map(d => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join("");
+    try {
+      const res = await fetch("api/get_options.php");
+      const data = await res.json();
+      if (!data.ok) return;
+      const sel = document.getElementById("filterDepartment");
+      sel.innerHTML = `<option value="">All Departments</option>` +
+        data.departments.map(d => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join("");
+    } catch (err) {
+      console.error("Failed to load departments:", err);
+    }
   }
 
   async function loadDashboard() {
-    const dateVal = document.getElementById("filterDate").value;
+    const dateFrom = document.getElementById("filterDateFrom").value;
+    const dateTo = document.getElementById("filterDateTo").value;
     const deptVal = document.getElementById("filterDepartment").value;
     const statusVal = document.getElementById("filterStatus").value;
     const searchVal = document.getElementById("filterSearch").value.trim();
 
     const params = new URLSearchParams();
-    params.set("date", dateVal || "all");
+    if (dateFrom) params.set("date_from", dateFrom);
+    if (dateTo) params.set("date_to", dateTo);
     if (deptVal) params.set("department_id", deptVal);
     if (statusVal) params.set("status", statusVal);
     if (searchVal) params.set("search", searchVal);
@@ -87,13 +96,13 @@
 
       tbody.innerHTML = cachedRows.map(r => `
         <tr>
-          <td><strong>${escapeHtml(r.staff_name)}</strong></td>
-          <td>${escapeHtml(r.department_name)}</td>
-          <td>${escapeHtml(r.supervisor_name || "-")}</td>
-          <td>${escapeHtml(r.reason)}</td>
-          <td>${escapeHtml(formatDateTime(r.time_out))}</td>
-          <td>${escapeHtml(formatDateTime(r.time_in))}</td>
-          <td>${renderStatusBadge(r)}</td>
+          <td class="col-name"><strong>${escapeHtml(r.staff_name)}</strong></td>
+          <td class="col-dept">${escapeHtml(r.department_name)}</td>
+          <td class="col-name">${escapeHtml(r.supervisor_name || "-")}</td>
+          <td class="col-reason">${escapeHtml(r.reason)}</td>
+          <td class="col-nowrap">${escapeHtml(formatDateTime(r.time_out))}</td>
+          <td class="col-nowrap">${escapeHtml(formatDateTime(r.time_in))}</td>
+          <td class="col-nowrap">${renderStatusBadge(r)}</td>
         </tr>
       `).join("");
     } catch (err) {
@@ -112,7 +121,7 @@
       `"${Number(r.will_return) === 0 ? "No (Not Returning)" : "Yes (Will Return)"}"`,
       `"${r.time_out || ""}"`,
       `"${r.time_in || ""}"`,
-      `"${r.status || ""}"`
+      `"${Number(r.did_not_return) === 1 ? "OUT (Did Not Return)" : (r.status || "")}"`
     ]);
     const csv = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -124,18 +133,27 @@
 
   window.addEventListener("DOMContentLoaded", async () => {
     const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
-    document.getElementById("filterDate").value = today;
+    document.getElementById("filterDateFrom").value = today;
+    document.getElementById("filterDateTo").value = today;
 
     await loadDepartments();
     await loadDashboard();
 
-    document.getElementById("filterDate").addEventListener("change", loadDashboard);
+    document.getElementById("filterDateFrom").addEventListener("change", loadDashboard);
+    document.getElementById("filterDateTo").addEventListener("change", loadDashboard);
     document.getElementById("filterDepartment").addEventListener("change", loadDashboard);
     document.getElementById("filterStatus").addEventListener("change", loadDashboard);
     document.getElementById("filterSearch").addEventListener("input", loadDashboard);
     document.getElementById("btnRefreshDash").addEventListener("click", loadDashboard);
+    document.getElementById("btnTodayDates").addEventListener("click", () => {
+      const t = new Date().toLocaleDateString("en-CA");
+      document.getElementById("filterDateFrom").value = t;
+      document.getElementById("filterDateTo").value = t;
+      loadDashboard();
+    });
     document.getElementById("btnShowAllDates").addEventListener("click", () => {
-      document.getElementById("filterDate").value = "";
+      document.getElementById("filterDateFrom").value = "";
+      document.getElementById("filterDateTo").value = "";
       loadDashboard();
     });
     document.getElementById("btnExportCsv").addEventListener("click", exportCsv);

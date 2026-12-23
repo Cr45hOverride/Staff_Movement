@@ -32,7 +32,7 @@ body {
 }
 
 .app-container-wide {
-  max-width: 960px;
+  max-width: 1140px;
 }
 
 .header {
@@ -294,22 +294,48 @@ input:focus, select:focus {
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: 0.83rem;
 }
 
 .data-table th,
 .data-table td {
   text-align: left;
-  padding: 10px 8px;
+  padding: 9px 7px;
   border-bottom: 1px solid var(--border);
-  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .data-table th {
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.col-name {
+  max-width: 185px;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.3;
+}
+
+.col-dept {
+  max-width: 130px;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.3;
+}
+
+.col-reason {
+  max-width: 180px;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.3;
+}
+
+.col-nowrap {
+  white-space: nowrap;
 }
 
 .empty-cell {
@@ -329,20 +355,27 @@ input:focus, select:focus {
 .badge-out { background: #fee2e2; color: #b91c1c; }
 .badge-in { background: #dcfce7; color: #166534; }
 .badge-warn { background: #fef3c7; color: #92400e; }
+.badge-overdue { background: #f3e8ff; color: #6b21a8; }
 .badge-neutral { background: #e2e8f0; color: #334155; }
 
-/* 4-column Dashboard stats */
+/* 4-column & 5-column Dashboard stats */
 .stats-grid-4 {
   grid-template-columns: repeat(4, 1fr);
 }
 
+.stats-grid-5 {
+  grid-template-columns: repeat(5, 1fr);
+}
+
 @media (max-width: 640px) {
-  .stats-grid-4 {
+  .stats-grid-4,
+  .stats-grid-5 {
     grid-template-columns: repeat(2, 1fr);
   }
 }
 
 .stat-noreturn .stat-value { color: var(--warn); }
+.stat-overdue .stat-value { color: #6b21a8; }
 
 /* Will Return radio cards (index.php) */
 .return-toggle-grid {

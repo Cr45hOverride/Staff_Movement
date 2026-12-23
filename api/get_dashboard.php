@@ -6,25 +6,15 @@ try {
     $pdo = getDB();
 
     $payload = withSchemaUpgradeRetry($pdo, function () use ($pdo) {
-        // Today's summary counters
-        $summaryStmt = $pdo->query(
-            'SELECT
-                COUNT(*) AS total_out_today,
-                SUM(CASE WHEN status = "IN" THEN 1 ELSE 0 END) AS returned_today,
-                SUM(CASE WHEN status = "OUT" AND will_return = 1 THEN 1 ELSE 0 END) AS not_returned_today,
-                SUM(CASE WHEN status = "OUT" AND will_return = 0 THEN 1 ELSE 0 END) AS no_return_today
-             FROM movements
-             WHERE DATE(time_out) = CURDATE()'
-        );
-        $summary = $summaryStmt->fetch() ?: [
-            'total_out_today' => 0,
-            'returned_today' => 0,
-            'not_returned_today' => 0,
-            'no_return_today' => 0,
-        ];
+        // Filters for history list & summary cards
+        $dateFrom = trim((string)($_GET['date_from'] ?? ''));
+        $dateTo = trim((string)($_GET['date_to'] ?? ''));
+        $singleDate = trim((string)($_GET['date'] ?? ''));
+        if ($dateFrom === '' && $dateTo === '' && $singleDate !== '' && $singleDate !== 'all') {
+            $dateFrom = $singleDate;
+            $dateTo = $singleDate;
+        }
 
-        // Filters for history list
-        $date = trim((string)($_GET['date'] ?? ''));
         $departmentId = isset($_GET['department_id']) && $_GET['department_id'] !== '' ? (int)$_GET['department_id'] : 0;
         $status = trim((string)($_GET['status'] ?? ''));
         $search = trim((string)($_GET['search'] ?? ''));
@@ -32,9 +22,13 @@ try {
         $where = [];
         $params = [];
 
-        if ($date !== '' && $date !== 'all') {
-            $where[] = 'DATE(m.time_out) = ?';
-            $params[] = $date;
+        if ($dateFrom !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
+            $where[] = 'DATE(m.time_out) >= ?';
+            $params[] = $dateFrom;
+        }
+        if ($dateTo !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+            $where[] = 'DATE(m.time_out) <= ?';
+            $params[] = $dateTo;
         }
         if ($departmentId > 0) {
             $where[] = 'm.department_id = ?';
@@ -44,7 +38,9 @@ try {
             $where[] = 'm.status = ?';
             $params[] = $status;
         } elseif ($status === 'OUT_RETURN') {
-            $where[] = 'm.status = "OUT" AND m.will_return = 1';
+            $where[] = 'm.status = "OUT" AND m.will_return = 1 AND DATE(m.time_out) >= CURDATE()';
+        } elseif ($status === 'DID_NOT_RETURN') {
+            $where[] = 'm.status = "OUT" AND m.will_return = 1 AND DATE(m.time_out) < CURDATE()';
         } elseif ($status === 'NO_RETURN') {
             $where[] = 'm.status = "OUT" AND m.will_return = 0';
         }
@@ -57,6 +53,27 @@ try {
 
         $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
 
+        // Summary counters reflecting the active filters
+        $summarySql = "
+            SELECT
+                COUNT(*) AS total_out_today,
+                COALESCE(SUM(CASE WHEN m.status = \"IN\" THEN 1 ELSE 0 END), 0) AS returned_today,
+                COALESCE(SUM(CASE WHEN m.status = \"OUT\" AND m.will_return = 1 THEN 1 ELSE 0 END), 0) AS not_returned_today,
+                COALESCE(SUM(CASE WHEN m.status = \"OUT\" AND m.will_return = 0 THEN 1 ELSE 0 END), 0) AS no_return_today
+            FROM movements m
+            INNER JOIN staff s ON s.id = m.staff_id
+            INNER JOIN departments d ON d.id = m.department_id
+            $whereSql
+        ";
+        $summaryStmt = $pdo->prepare($summarySql);
+        $summaryStmt->execute($params);
+        $summary = $summaryStmt->fetch() ?: [
+            'total_out_today' => 0,
+            'returned_today' => 0,
+            'not_returned_today' => 0,
+            'no_return_today' => 0,
+        ];
+
         $sql = "
             SELECT
                 m.id,
@@ -67,6 +84,7 @@ try {
                 m.reason,
                 m.will_return,
                 m.status,
+                CASE WHEN m.status = \"OUT\" AND m.will_return = 1 AND DATE(m.time_out) < CURDATE() THEN 1 ELSE 0 END AS did_not_return,
                 m.time_out,
                 m.time_in
             FROM movements m

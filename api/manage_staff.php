@@ -2,15 +2,8 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/db.php';
 
-$pin = $_SERVER['HTTP_X_ADMIN_PIN'] ?? ($_GET['pin'] ?? '');
+requireAdminAuth();
 $input = readJsonInput();
-if (!$pin && isset($input['pin'])) {
-    $pin = (string)$input['pin'];
-}
-
-if ($pin !== ADMIN_PIN) {
-    jsonResponse(['ok' => false, 'error' => 'Invalid Admin PIN.'], 401);
-}
 
 /**
  * Checks whether setting $staffId->supervisor_id = $supervisorId would create a cycle.

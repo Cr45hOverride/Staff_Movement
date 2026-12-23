@@ -54,6 +54,23 @@ CREATE TABLE IF NOT EXISTS `movements` (
   CONSTRAINT `fk_movements_supervisor` FOREIGN KEY (`supervisor_id`) REFERENCES `staff` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 4. Admins (for Admin & QR access)
+CREATE TABLE IF NOT EXISTS `admins` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `username` VARCHAR(60) NOT NULL,
+  `password_hash` VARCHAR(255) NOT NULL,
+  `full_name` VARCHAR(120) NOT NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `last_login_at` DATETIME DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_admins_username` (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Default Admin account (username: admin / password: admin123) - change password after first login
+INSERT IGNORE INTO `admins` (`username`, `password_hash`, `full_name`)
+VALUES ('admin', '$2y$10$sqRHvz.wJ603iltGkbLX6eO55wlJboC1IfHv8r7nyMzmHqlfb33HC', 'System Admin');
+
 -- Seed default Technical Divisions (TD1 - TD10) + Admin/HR
 INSERT IGNORE INTO `departments` (`name`) VALUES
   ('TD1'), ('TD2'), ('TD3'), ('TD4'), ('TD5'),

@@ -9,7 +9,7 @@
   <title>Dashboard — KISMEC Staff Movement</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="assets/icons/icon-512.png" />
-  <link rel="stylesheet" href="assets/css/style.css" />
+  <link rel="stylesheet" href="assets/css/style.css?v=3" />
 </head>
 <body>
   <div class="app-container app-container-wide">
@@ -24,11 +24,11 @@
       <a class="nav-tab" href="admin.php">Admin &amp; QR</a>
     </nav>
 
-    <!-- Today's Summary Cards -->
+    <!-- Summary Cards (reflect active filters) -->
     <section class="stats-grid stats-grid-4">
       <div class="stat-card stat-total">
         <div class="stat-value" id="statTotalOut">0</div>
-        <div class="stat-label">Today Out</div>
+        <div class="stat-label">Total Out</div>
       </div>
       <div class="stat-card stat-in">
         <div class="stat-value" id="statReturned">0</div>
@@ -47,17 +47,20 @@
     <!-- Filters & Export -->
     <section class="card">
       <div class="filter-bar">
-        <input type="date" id="filterDate" title="Filter by Date" />
+        <input type="date" id="filterDateFrom" title="From Date" aria-label="From Date" />
+        <input type="date" id="filterDateTo" title="To Date" aria-label="To Date" />
         <select id="filterDepartment">
           <option value="">All Departments</option>
         </select>
         <select id="filterStatus">
           <option value="">All Status</option>
           <option value="OUT_RETURN">OUT — Will Return</option>
+          <option value="DID_NOT_RETURN">OUT — Did Not Return</option>
           <option value="NO_RETURN">OUT — Not Returning</option>
           <option value="IN">Returned (IN)</option>
         </select>
         <input type="text" id="filterSearch" placeholder="Search staff or reason..." />
+        <button type="button" class="btn-secondary" id="btnTodayDates">Today</button>
         <button type="button" class="btn-secondary" id="btnShowAllDates">All Dates</button>
         <button type="button" class="btn-primary" id="btnRefreshDash">Refresh</button>
         <button type="button" class="btn-secondary" id="btnExportCsv">Export CSV</button>
@@ -68,7 +71,7 @@
           <thead>
             <tr>
               <th>Staff</th>
-              <th>Department</th>
+              <th>Dept.</th>
               <th>Supervisor</th>
               <th>Reason</th>
               <th>Time Out</th>
@@ -84,6 +87,6 @@
     </section>
   </div>
 
-  <script src="assets/js/dashboard.js"></script>
+  <script src="assets/js/dashboard.js?v=4"></script>
 </body>
 </html>

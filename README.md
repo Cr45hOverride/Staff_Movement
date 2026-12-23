@@ -23,22 +23,27 @@ Its main purpose is to:
 - **Supervisor WhatsApp Notification:** Automatically prepares and opens a pre-filled `wa.me` WhatsApp message to the staff member's assigned supervisor with time out, department, reason, and return plan.
 
 ### 2. Staff Movement Dashboard ([dashboard.php](dashboard.php))
-- **Today's Summary Cards:** Shows `Today Out`, `Already Returned`, `Pending Return`, and `Not Returning`.
-- **Filtering & Search:** Filter movement records by Date (or All Dates), Department, Status (`OUT — Will Return`, `OUT — Not Returning`, `Returned (IN)`), and Staff Name/Reason.
+- **Filter-Aware Summary Cards:** Shows `Total Out`, `Already Returned`, `Pending Return`, and `Not Returning`, dynamically calculated from the active filters.
+- **Filtering & Search:** Filter movement records by **Date Range** (`From` / `To`, defaulting to today, with **Today** and **All Dates** quick buttons), Department, Status (`OUT — Will Return`, `OUT — Did Not Return`, `OUT — Not Returning`, `Returned (IN)`), and Staff Name/Reason.
+  - **OUT — Did Not Return:** Automatically flags trips where a staff clocked out with *Will Return* on a previous date (`DATE(time_out) < CURDATE()`) and never clocked back in.
 - **CSV Export:** Exports the currently filtered movement records to a `.csv` file.
 
 ### 3. Admin & Gate QR Module ([admin.php](admin.php))
-Protected by an Admin PIN (`ADMIN_PIN` in [config/db.php](config/db.php)) and organized into three tabs:
+Protected by session-based Admin Login (backed by the `admins` table) and organized into four tabs:
 1. **Register Staff:**
    - Register and edit staff with **Full Name**, **Phone Number (WhatsApp)**, and **Department**.
    - Add new departments inline (`+ New Department`).
-   - Search, filter by department, and **Archive / Restore** staff without deleting past movement records.
+   - Search, filter by department, sort by **Name (A–Z)**, **Department**, or **Reports To**, and **Archive / Restore** staff without deleting past movement records.
 2. **Staff $\to$ Supervisor (Reporting Structure):**
-   - Assign supervisors directly from the registered active staff list.
+   - Assign supervisors directly from the registered active staff list (sortable by **Name A–Z** by default or **Department**).
    - Supports **Bulk Assignment** (pick 1 supervisor and tick multiple staff), **Inline Per-Staff Updates**, and a **Visual Reporting Hierarchy Tree**.
    - Includes health indicators (unassigned staff, supervisors missing phone numbers) and circular-chain prevention.
 3. **Gate QR Codes:**
    - Generates printable **SCAN TO CLOCK OUT** and **SCAN TO CLOCK IN** QR posters.
+4. **Staff Analysis:**
+   - Per-staff movement summary for a selected **Date Range** (defaults to **Current Month**), showing staff with at least 1 movement.
+   - Displays 5 summary cards and per-staff counts for **Total Out**, **Returned**, **Pending Return**, **Did Not Return**, and **Not Returning**.
+   - Filter by Date Range (**This Month**, **All Dates**), Department, or Staff Name, with **CSV Export**.
 
 ---
 
@@ -52,13 +57,16 @@ staff_movement/
 ├── manifest.json              # PWA manifest
 ├── schema.sql                 # Full MySQL schema and initial seed data
 ├── config/
-│   └── db.php                 # DB credentials, Admin PIN, PDO & schema helpers
+│   └── db.php                 # DB credentials, PDO, session auth & schema helpers
 ├── api/
+│   ├── admin_login.php        # Admin username/password login (creates PHP session)
+│   ├── admin_logout.php       # Admin logout (destroys PHP session)
 │   ├── get_options.php        # Returns active staff and departments
 │   ├── clock_out.php          # Records OUT movement + return plan
 │   ├── clock_in.php           # Records IN movement / closes open OUT trip
-│   ├── get_dashboard.php      # Summary counters & filtered history API
-│   └── manage_staff.php       # Admin CRUD, department add, and supervisor assignment
+│   ├── get_dashboard.php      # Filter-aware summary counters & date-range history API
+│   ├── get_staff_analytics.php # Per-staff movement analytics API (Admin session protected)
+│   └── manage_staff.php       # Admin CRUD, department add, and supervisor assignment (Admin session protected)
 └── assets/
     ├── css/style.css          # Application styles
     ├── js/
@@ -73,19 +81,40 @@ staff_movement/
 ## Setup & Installation
 
 1. **Database Setup:**
-   - Fresh install: Import [schema.sql](schema.sql) into MySQL / phpMyAdmin (creates database `kismec_staff_movement` with tables `departments`, `staff`, and `movements`).
+   - Fresh install: Import [schema.sql](schema.sql) into MySQL / phpMyAdmin (creates database `kismec_staff_movement` with tables `departments`, `staff`, `movements`, and `admins`).
+   - Existing database: The PHP APIs automatically run `ensureSchemaUpgrades()` to add `staff.is_active`, `movements.will_return`, and the `admins` table with a default account (`admin` / `admin123`).
 2. **Configuration ([config/db.php](config/db.php)):**
    - Update `DB_HOST`, `DB_NAME`, `DB_USER`, and `DB_PASS` to match your environment.
-   - Change `ADMIN_PIN` from the default `'1234'` before deploying to production.
+   - Change the default `admin` password (`admin123`) before deploying to production.
 3. **Run Locally (XAMPP):**
    - Place the folder under `htdocs/staff_movement` and open `http://localhost/staff_movement/`.
+
+---
+
+## Adding a New Admin (SQL)
+
+1. Generate a bcrypt password hash using PHP (run in terminal / Command Prompt):
+   ```bash
+   C:\xampp\php\php.exe -r "echo password_hash('YourStrongPassword', PASSWORD_DEFAULT);"
+   ```
+2. Run this SQL statement in **phpMyAdmin** or MySQL CLI (replace the username, generated hash, and full name):
+   ```sql
+   INSERT INTO `admins` (`username`, `password_hash`, `full_name`, `is_active`)
+   VALUES ('hr_admin', '$2y$10$REPLACE_WITH_GENERATED_HASH', 'HR Admin', 1);
+   ```
+3. To update an existing admin's password:
+   ```sql
+   UPDATE `admins`
+   SET `password_hash` = '$2y$10$REPLACE_WITH_GENERATED_HASH'
+   WHERE `username` = 'admin';
+   ```
 
 ---
 
 ## Basic Workflow
 
 1. **Admin Setup ([admin.php](admin.php)):**
-   - Unlock with the Admin PIN.
+   - Sign in with your Admin username and password (default: `admin` / `admin123`).
    - Register all staff (**Name**, **Phone Number**, **Department**) under **1. Register Staff**.
    - Assign who reports to whom under **2. Staff $\to$ Supervisor**.
    - Print the Clock Out / Clock In posters under **3. Gate QR Codes**.

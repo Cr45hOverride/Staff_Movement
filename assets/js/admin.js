@@ -1,7 +1,7 @@
 (() => {
-  let adminPin = "";
   let staffList = [];
   let deptList = [];
+  let analyticsRows = [];
 
   function tickClock() {
     const el = document.getElementById("globalClock");
@@ -92,8 +92,9 @@
     admDept.innerHTML = optionsHtml;
     if (prevAdmDept) admDept.value = prevAdmDept;
 
-    ["admStaffDeptFilter", "bulkDeptFilter", "repDeptFilter"].forEach(id => {
+    ["admStaffDeptFilter", "bulkDeptFilter", "repDeptFilter", "anDeptFilter"].forEach(id => {
       const sel = document.getElementById(id);
+      if (!sel) return;
       const prev = sel.value;
       sel.innerHTML = allOptionsHtml;
       if (prev) sel.value = prev;
@@ -104,6 +105,7 @@
     const search = document.getElementById("admStaffSearch").value.trim().toLowerCase();
     const deptFilter = document.getElementById("admStaffDeptFilter").value;
     const showInactive = document.getElementById("admShowInactive").checked;
+    const sortBy = (document.getElementById("admStaffSort")?.value) || "name";
 
     const filtered = staffList.filter(s => {
       const active = Number(s.is_active) === 1;
@@ -114,6 +116,22 @@
         if (!hay.includes(search)) return false;
       }
       return true;
+    }).sort((a, b) => {
+      if (sortBy === "department") {
+        const cmp = (a.department_name || "").localeCompare(b.department_name || "");
+        if (cmp !== 0) return cmp;
+        return (a.name || "").localeCompare(b.name || "");
+      }
+      if (sortBy === "reports_to") {
+        const supA = a.supervisor_name || "Top Level";
+        const supB = b.supervisor_name || "Top Level";
+        const cmp = supA.localeCompare(supB);
+        if (cmp !== 0) return cmp;
+        return (a.name || "").localeCompare(b.name || "");
+      }
+      const cmp = (a.name || "").localeCompare(b.name || "");
+      if (cmp !== 0) return cmp;
+      return (a.department_name || "").localeCompare(b.department_name || "");
     });
 
     const tbody = document.getElementById("adminStaffBody");
@@ -136,12 +154,12 @@
 
       return `
         <tr>
-          <td><strong>${escapeHtml(s.name)}</strong>${supBadge}</td>
-          <td>${escapeHtml(s.department_name || "-")}</td>
-          <td>${escapeHtml(s.phone || "-")}</td>
-          <td>${escapeHtml(s.supervisor_name || "Top Level")}</td>
-          <td>${statusBadge}</td>
-          <td>
+          <td class="col-name"><strong>${escapeHtml(s.name)}</strong>${supBadge}</td>
+          <td class="col-dept">${escapeHtml(s.department_name || "-")}</td>
+          <td class="col-nowrap">${escapeHtml(s.phone || "-")}</td>
+          <td class="col-name">${escapeHtml(s.supervisor_name || "Top Level")}</td>
+          <td class="col-nowrap">${statusBadge}</td>
+          <td class="col-nowrap">
             <button type="button" class="btn-secondary btn-xs" onclick="editStaffRow(${s.id})">Edit</button>
             ${toggleBtn}
           </td>
@@ -163,7 +181,18 @@
   }
 
   function renderBulkSupervisorOptions() {
-    const active = getActiveStaff();
+    const sortBy = (document.getElementById("bulkSupervisorSort")?.value) || "name";
+    const active = [...getActiveStaff()].sort((a, b) => {
+      if (sortBy === "department") {
+        const deptCmp = (a.department_name || "").localeCompare(b.department_name || "");
+        if (deptCmp !== 0) return deptCmp;
+        return (a.name || "").localeCompare(b.name || "");
+      }
+      const nameCmp = (a.name || "").localeCompare(b.name || "");
+      if (nameCmp !== 0) return nameCmp;
+      return (a.department_name || "").localeCompare(b.department_name || "");
+    });
+
     const sel = document.getElementById("bulkSupervisorSelect");
     const prev = sel.value;
 
@@ -265,9 +294,9 @@
 
       return `
         <tr>
-          <td><strong>${escapeHtml(s.name)}</strong></td>
-          <td>${escapeHtml(s.department_name || "-")}</td>
-          <td>${currentSup}</td>
+          <td class="col-name"><strong>${escapeHtml(s.name)}</strong></td>
+          <td class="col-dept">${escapeHtml(s.department_name || "-")}</td>
+          <td class="col-name">${currentSup}</td>
           <td>
             <select class="inline-sup-select" onchange="assignSingleSupervisor(${s.id}, this.value)">
               ${options}
@@ -336,9 +365,7 @@
   }
 
   async function loadAdminData() {
-    const res = await fetch("api/manage_staff.php", {
-      headers: { "X-Admin-Pin": adminPin }
-    });
+    const res = await fetch("api/manage_staff.php");
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || "Unauthorized");
 
@@ -368,7 +395,7 @@
 
     const res = await fetch("api/manage_staff.php", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Admin-Pin": adminPin },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "toggle_active", id, is_active: isActive })
     });
     const data = await res.json();
@@ -386,7 +413,7 @@
   window.assignSingleSupervisor = async (staffId, supervisorId) => {
     const res = await fetch("api/manage_staff.php", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Admin-Pin": adminPin },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "assign_supervisor",
         staff_id: staffId,
@@ -425,7 +452,7 @@
 
     const res = await fetch("api/manage_staff.php", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Admin-Pin": adminPin },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "register_staff",
         id: id ? Number(id) : 0,
@@ -451,7 +478,7 @@
 
     const res = await fetch("api/manage_staff.php", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Admin-Pin": adminPin },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "add_department", name })
     });
     const data = await res.json();
@@ -480,7 +507,7 @@
 
     const res = await fetch("api/manage_staff.php", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Admin-Pin": adminPin },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "bulk_assign_supervisor",
         supervisor_id,
@@ -497,6 +524,82 @@
     await loadAdminData();
   }
 
+  function setAnalyticsCurrentMonth() {
+    const now = new Date();
+    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toLocaleDateString("en-CA");
+    const today = now.toLocaleDateString("en-CA");
+    document.getElementById("anDateFrom").value = firstDay;
+    document.getElementById("anDateTo").value = today;
+  }
+
+  async function loadStaffAnalytics() {
+    if (!document.getElementById("adminPanel")) return;
+    const dateFrom = document.getElementById("anDateFrom").value;
+    const dateTo = document.getElementById("anDateTo").value;
+    const deptVal = document.getElementById("anDeptFilter").value;
+    const searchVal = document.getElementById("anStaffSearch").value.trim();
+
+    const params = new URLSearchParams();
+    if (dateFrom) params.set("date_from", dateFrom);
+    if (dateTo) params.set("date_to", dateTo);
+    if (deptVal) params.set("department_id", deptVal);
+    if (searchVal) params.set("search", searchVal);
+
+    const tbody = document.getElementById("staffAnalysisBody");
+    try {
+      const res = await fetch(`api/get_staff_analytics.php?${params.toString()}`);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "Failed to load staff analysis");
+
+      const totals = data.totals || {};
+      document.getElementById("anStatTotalOut").textContent = totals.total_out || 0;
+      document.getElementById("anStatReturned").textContent = totals.returned || 0;
+      document.getElementById("anStatPending").textContent = totals.pending_return || 0;
+      document.getElementById("anStatDidNotReturn").textContent = totals.did_not_return || 0;
+      document.getElementById("anStatNoReturn").textContent = totals.not_returning || 0;
+
+      analyticsRows = data.staff || [];
+      if (!analyticsRows.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">No staff movements found for this range.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = analyticsRows.map(r => `
+        <tr>
+          <td class="col-name"><strong>${escapeHtml(r.staff_name)}</strong></td>
+          <td class="col-dept">${escapeHtml(r.department_name)}</td>
+          <td class="col-nowrap"><strong>${r.total_out}</strong></td>
+          <td class="col-nowrap"><span class="badge badge-in">${r.returned}</span></td>
+          <td class="col-nowrap"><span class="badge badge-out">${r.pending_return}</span></td>
+          <td class="col-nowrap"><span class="badge badge-overdue">${r.did_not_return}</span></td>
+          <td class="col-nowrap"><span class="badge badge-warn">${r.not_returning}</span></td>
+        </tr>
+      `).join("");
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">Error: ${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  function exportAnalyticsCsv() {
+    if (!analyticsRows.length) return alert("No records to export.");
+    const headers = ["Staff Name", "Department", "Total Out", "Returned", "Pending Return", "Did Not Return", "Not Returning"];
+    const rows = analyticsRows.map(r => [
+      `"${(r.staff_name || "").replace(/"/g, '""')}"`,
+      `"${(r.department_name || "").replace(/"/g, '""')}"`,
+      r.total_out,
+      r.returned,
+      r.pending_return,
+      r.did_not_return,
+      r.not_returning
+    ]);
+    const csv = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `KISMEC_Staff_Analysis_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  }
+
   function setupSubTabs() {
     const tabs = document.querySelectorAll(".sub-tab");
     const panes = document.querySelectorAll(".admin-tab-pane");
@@ -505,31 +608,63 @@
         const target = tab.getAttribute("data-target");
         tabs.forEach(t => t.classList.toggle("active", t === tab));
         panes.forEach(p => p.classList.toggle("hidden", p.id !== target));
+        if (target === "tabStaffAnalysis") {
+          loadStaffAnalytics();
+        }
       });
     });
   }
 
-  async function unlockAdmin() {
-    adminPin = document.getElementById("adminPinInput").value.trim();
-    const errEl = document.getElementById("adminPinError");
+  async function handleAdminLogin(e) {
+    e.preventDefault();
+    const username = document.getElementById("adminUsername").value.trim();
+    const password = document.getElementById("adminPassword").value;
+    const errEl = document.getElementById("adminLoginError");
+
     try {
-      await loadAdminData();
-      errEl.classList.add("hidden");
-      document.getElementById("adminLoginBox").classList.add("hidden");
-      document.getElementById("adminPanel").classList.remove("hidden");
-      renderQrCodes();
+      const res = await fetch("api/admin_login.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        errEl.textContent = data.error || "Invalid username or password.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      window.location.reload();
     } catch {
+      errEl.textContent = "Login failed. Please try again.";
       errEl.classList.remove("hidden");
     }
   }
 
-  window.addEventListener("DOMContentLoaded", () => {
-    setupSubTabs();
+  async function handleAdminLogout() {
+    await fetch("api/admin_logout.php", { method: "POST" });
+    window.location.reload();
+  }
 
-    document.getElementById("btnAdminLogin").addEventListener("click", unlockAdmin);
-    document.getElementById("adminPinInput").addEventListener("keydown", e => {
-      if (e.key === "Enter") unlockAdmin();
-    });
+  window.addEventListener("DOMContentLoaded", async () => {
+    const loginForm = document.getElementById("adminLoginForm");
+    if (loginForm) {
+      loginForm.addEventListener("submit", handleAdminLogin);
+      return;
+    }
+
+    if (!document.getElementById("adminPanel")) return;
+
+    setupSubTabs();
+    document.getElementById("btnAdminLogout").addEventListener("click", handleAdminLogout);
+
+    try {
+      await loadAdminData();
+      renderQrCodes();
+      setAnalyticsCurrentMonth();
+      await loadStaffAnalytics();
+    } catch (err) {
+      console.error("Failed to initialize admin panel:", err);
+    }
 
     document.getElementById("btnSaveStaff").addEventListener("click", saveStaff);
     document.getElementById("btnCancelEdit").addEventListener("click", resetStaffForm);
@@ -547,9 +682,14 @@
     // Directory filters
     document.getElementById("admStaffSearch").addEventListener("input", renderStaffDirectory);
     document.getElementById("admStaffDeptFilter").addEventListener("change", renderStaffDirectory);
+    document.getElementById("admStaffSort").addEventListener("change", renderStaffDirectory);
     document.getElementById("admShowInactive").addEventListener("change", renderStaffDirectory);
 
     // Reporting filters & bulk assign
+    document.getElementById("bulkSupervisorSort").addEventListener("change", () => {
+      renderBulkSupervisorOptions();
+      renderBulkStaffChecklist();
+    });
     document.getElementById("bulkSupervisorSelect").addEventListener("change", renderBulkStaffChecklist);
     document.getElementById("bulkStaffSearch").addEventListener("input", renderBulkStaffChecklist);
     document.getElementById("bulkDeptFilter").addEventListener("change", renderBulkStaffChecklist);
@@ -564,5 +704,22 @@
     document.getElementById("repSearch").addEventListener("input", renderReportingTable);
     document.getElementById("repDeptFilter").addEventListener("change", renderReportingTable);
     document.getElementById("repUnassignedOnly").addEventListener("change", renderReportingTable);
+
+    // Staff Analysis filters
+    document.getElementById("anDateFrom").addEventListener("change", loadStaffAnalytics);
+    document.getElementById("anDateTo").addEventListener("change", loadStaffAnalytics);
+    document.getElementById("anDeptFilter").addEventListener("change", loadStaffAnalytics);
+    document.getElementById("anStaffSearch").addEventListener("input", loadStaffAnalytics);
+    document.getElementById("btnAnThisMonth").addEventListener("click", () => {
+      setAnalyticsCurrentMonth();
+      loadStaffAnalytics();
+    });
+    document.getElementById("btnAnAllDates").addEventListener("click", () => {
+      document.getElementById("anDateFrom").value = "";
+      document.getElementById("anDateTo").value = "";
+      loadStaffAnalytics();
+    });
+    document.getElementById("btnAnRefresh").addEventListener("click", loadStaffAnalytics);
+    document.getElementById("btnAnExportCsv").addEventListener("click", exportAnalyticsCsv);
   });
 })();
